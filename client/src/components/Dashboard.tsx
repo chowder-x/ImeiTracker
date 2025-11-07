@@ -31,6 +31,8 @@ interface DashboardProps {
   geofences: Geofence[];
   locationHistory: LocationHistoryEntry[];
   alerts: Alert[];
+  selectedDeviceId?: string;
+  onDeviceSelect?: (deviceId: string) => void;
   onLogout?: () => void;
   onAddDevice?: () => void;
   isDarkMode?: boolean;
@@ -42,14 +44,13 @@ export function Dashboard({
   geofences,
   locationHistory,
   alerts,
+  selectedDeviceId,
+  onDeviceSelect,
   onLogout,
   onAddDevice,
   isDarkMode,
   onToggleDarkMode,
 }: DashboardProps) {
-  const [selectedDeviceId, setSelectedDeviceId] = useState<string | undefined>(
-    devices[0]?.id
-  );
   const [searchQuery, setSearchQuery] = useState("");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
@@ -157,9 +158,9 @@ export function Dashboard({
                   key={device.id}
                   device={device}
                   isSelected={device.id === selectedDeviceId}
-                  onClick={() => setSelectedDeviceId(device.id)}
+                  onClick={() => onDeviceSelect?.(device.id)}
                   onLocate={() => {
-                    setSelectedDeviceId(device.id);
+                    onDeviceSelect?.(device.id);
                     setIsMobileMenuOpen(false);
                   }}
                   onPlaySound={() => console.log("Play sound:", device.id)}
@@ -196,7 +197,7 @@ export function Dashboard({
               <DeviceMap
                 devices={devices}
                 selectedDeviceId={selectedDeviceId}
-                onDeviceSelect={setSelectedDeviceId}
+                onDeviceSelect={onDeviceSelect}
               />
             </TabsContent>
 

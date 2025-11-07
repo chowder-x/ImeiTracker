@@ -1,20 +1,56 @@
 import { useState, useEffect } from "react";
+import { Switch, Route } from "wouter";
 import { queryClient } from "./lib/queryClient";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { AuthCard } from "@/components/AuthCard";
+import { useAuth } from "@/hooks/useAuth";
+import { useDevices } from "@/hooks/useDevices";
+import { useGeofences } from "@/hooks/useGeofences";
+import { useLocationHistory } from "@/hooks/useLocationHistory";
+import { useAlerts } from "@/hooks/useAlerts";
+import Landing from "@/pages/Landing";
+import DeviceTracker from "@/pages/DeviceTracker";
 import { Dashboard } from "@/components/Dashboard";
 import { DeviceRegistration } from "@/components/DeviceRegistration";
-import type { Device } from "@/components/DeviceCard";
-import type { Geofence } from "@/components/GeofenceManager";
-import type { LocationHistoryEntry } from "@/components/LocationHistory";
-import type { Alert } from "@/components/AlertsPanel";
+import NotFound from "@/pages/not-found";
 
-function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [hasDevices, setHasDevices] = useState(false);
+function HomePage() {
+  const { devices } = useDevices();
+  const { geofences } = useGeofences();
+  const { alerts, markAsRead, deleteAlert, deleteAll } = useAlerts();
+  const [selectedDeviceId, setSelectedDeviceId] = useState<string | undefined>();
   const [isDarkMode, setIsDarkMode] = useState(false);
+
+  useEffect(() => {
+    if (devices.length > 0 && !selectedDeviceId) {
+      setSelectedDeviceId(devices[0].id);
+    }
+  }, [devices, selectedDeviceId]);
+
+  const deviceLocationQueries = useQuery({
+    queryKey: ["/api/device-locations", devices.map((d: any) => d.id).join(",")],
+    queryFn: async () => {
+      const locationPromises = devices.map(async (device: any) => {
+        const response = await fetch(`/api/locations/${device.id}?limit=1`);
+        if (!response.ok) return { deviceId: device.id, location: null };
+        const locations = await response.json();
+        return {
+          deviceId: device.id,
+          location: locations[0] || null,
+        };
+      });
+      return await Promise.all(locationPromises);
+    },
+    enabled: devices.length > 0,
+  });
+
+  const deviceLocations = (deviceLocationQueries.data || []).reduce((acc: any, item: any) => {
+    acc[item.deviceId] = item.location;
+    return acc;
+  }, {});
+
+  const selectedDeviceHistory = useLocationHistory(selectedDeviceId);
 
   useEffect(() => {
     if (isDarkMode) {
@@ -24,189 +60,125 @@ function App() {
     }
   }, [isDarkMode]);
 
-  const mockDevices: Device[] = [
-    {
-      id: "device-1",
-      name: "iPhone 14 Pro",
-      type: "phone",
-      status: "online",
-      battery: 67,
-      lastSeen: new Date().toISOString(),
-      location: {
-        lat: 37.7749,
-        lng: -122.4194,
-        address: "123 Market St, San Francisco, CA 94103",
-      },
-    },
-    {
-      id: "device-2",
-      name: "iPad Air",
-      type: "tablet",
-      status: "offline",
-      battery: 23,
-      lastSeen: new Date(Date.now() - 3600000).toISOString(),
-      location: {
-        lat: 37.7849,
-        lng: -122.4094,
-        address: "456 Valencia St, San Francisco, CA 94110",
-      },
-    },
-    {
-      id: "device-3",
-      name: "MacBook Pro",
-      type: "laptop",
-      status: "online",
-      battery: 89,
-      lastSeen: new Date(Date.now() - 600000).toISOString(),
-      location: {
-        lat: 37.7649,
-        lng: -122.4294,
-        address: "789 Mission St, San Francisco, CA 94105",
-      },
-    },
-  ];
+  const transformedDevices = devices.map((device: any) => {
+    const location = deviceLocations[device.id];
+    
+    return {
+      id: device.id,
+      name: device.name,
+      type: device.type,
+      status: device.status,
+      battery: device.battery || 0,
+      lastSeen: device.lastSeen || new Date().toISOString(),
+      location: location ? {
+        lat: location.lat,
+        lng: location.lng,
+        address: location.address || "",
+      } : null,
+    };
+  });
 
-  const mockGeofences: Geofence[] = [
-    {
-      id: "gf-1",
-      name: "Home",
-      deviceId: "device-1",
-      radius: 500,
-      center: { lat: 37.7749, lng: -122.4194 },
-      alerts: { enter: true, exit: true },
+  const transformedGeofences = geofences.map((gf: any) => ({
+    id: gf.id,
+    name: gf.name,
+    deviceId: gf.deviceId,
+    radius: gf.radius,
+    center: {
+      lat: gf.centerLat,
+      lng: gf.centerLng,
     },
-    {
-      id: "gf-2",
-      name: "Office",
-      deviceId: "device-1",
-      radius: 300,
-      center: { lat: 37.7849, lng: -122.4094 },
-      alerts: { enter: false, exit: true },
+    alerts: {
+      enter: gf.alertOnEnter,
+      exit: gf.alertOnExit,
     },
-  ];
+  }));
 
-  const mockHistory: LocationHistoryEntry[] = [
-    {
-      id: "entry-1",
-      timestamp: new Date().toISOString(),
-      location: {
-        lat: 37.7749,
-        lng: -122.4194,
-        address: "123 Market St, San Francisco, CA",
-      },
-      accuracy: 15,
+  const transformedLocations = selectedDeviceHistory.locations.map((loc: any) => ({
+    id: loc.id,
+    timestamp: loc.timestamp,
+    location: {
+      lat: loc.lat,
+      lng: loc.lng,
+      address: loc.address,
     },
-    {
-      id: "entry-2",
-      timestamp: new Date(Date.now() - 1800000).toISOString(),
-      location: {
-        lat: 37.7849,
-        lng: -122.4094,
-        address: "456 Valencia St, San Francisco, CA",
-      },
-      accuracy: 22,
-    },
-    {
-      id: "entry-3",
-      timestamp: new Date(Date.now() - 3600000).toISOString(),
-      location: {
-        lat: 37.7949,
-        lng: -122.3994,
-        address: "789 Mission St, San Francisco, CA",
-      },
-      accuracy: 18,
-    },
-  ];
+    accuracy: loc.accuracy,
+  }));
 
-  const mockAlerts: Alert[] = [
-    {
-      id: "alert-1",
-      type: "geofence_enter",
-      deviceName: "iPhone 14 Pro",
-      message: "Device entered Home geofence",
-      timestamp: new Date().toISOString(),
-      read: false,
-    },
-    {
-      id: "alert-2",
-      type: "low_battery",
-      deviceName: "iPad Air",
-      message: "Battery level is critically low (23%)",
-      timestamp: new Date(Date.now() - 1800000).toISOString(),
-      read: false,
-    },
-    {
-      id: "alert-3",
-      type: "geofence_exit",
-      deviceName: "MacBook Pro",
-      message: "Device exited Office geofence",
-      timestamp: new Date(Date.now() - 3600000).toISOString(),
-      read: true,
-    },
-  ];
+  const transformedAlerts = alerts.map((alert: any) => ({
+    id: alert.id,
+    type: alert.type,
+    deviceName: devices.find((d: any) => d.id === alert.deviceId)?.name || "Unknown Device",
+    message: alert.message,
+    timestamp: alert.timestamp,
+    read: alert.read,
+  }));
 
-  const handleLogin = (email: string, password: string) => {
-    console.log("Login attempt:", email);
-    setTimeout(() => {
-      setIsAuthenticated(true);
-      setHasDevices(true);
-    }, 1000);
-  };
+  return (
+    <Dashboard
+      devices={transformedDevices}
+      geofences={transformedGeofences}
+      locationHistory={transformedLocations}
+      alerts={transformedAlerts}
+      selectedDeviceId={selectedDeviceId}
+      onDeviceSelect={setSelectedDeviceId}
+      onLogout={() => window.location.href = "/api/logout"}
+      onAddDevice={() => {
+        window.location.reload();
+      }}
+      isDarkMode={isDarkMode}
+      onToggleDarkMode={() => setIsDarkMode(!isDarkMode)}
+    />
+  );
+}
 
-  const handleRegister = (email: string, password: string) => {
-    console.log("Register attempt:", email);
-    setTimeout(() => {
-      setIsAuthenticated(true);
-      setHasDevices(false);
-    }, 1000);
-  };
+function Router() {
+  const { isAuthenticated, isLoading } = useAuth();
+  const { devices, isLoading: devicesLoading, createDevice } = useDevices();
 
-  const handleSocialLogin = (provider: string) => {
-    console.log("Social login:", provider);
-    setTimeout(() => {
-      setIsAuthenticated(true);
-      setHasDevices(true);
-    }, 1000);
-  };
+  if (isLoading || devicesLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+          <p className="text-muted-foreground">Loading...</p>
+        </div>
+      </div>
+    );
+  }
 
-  const handleRegisterDevice = (data: any) => {
-    console.log("Registering device:", data);
-    setTimeout(() => {
-      setHasDevices(true);
-    }, 1000);
-  };
+  if (!isAuthenticated) {
+    return <Landing />;
+  }
 
-  const handleLogout = () => {
-    setIsAuthenticated(false);
-    setHasDevices(false);
-  };
+  if (devices.length === 0) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4">
+        <DeviceRegistration 
+          onRegister={(data) => {
+            createDevice.mutate(data);
+          }}
+          isLoading={createDevice.isPending}
+        />
+      </div>
+    );
+  }
 
+  return (
+    <Switch>
+      <Route path="/" component={HomePage} />
+      <Route path="/track" component={DeviceTracker} />
+      <Route path="/dashboard" component={HomePage} />
+      <Route component={NotFound} />
+    </Switch>
+  );
+}
+
+function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <Toaster />
-        {!isAuthenticated ? (
-          <AuthCard
-            onLogin={handleLogin}
-            onRegister={handleRegister}
-            onSocialLogin={handleSocialLogin}
-          />
-        ) : !hasDevices ? (
-          <div className="min-h-screen flex items-center justify-center p-4">
-            <DeviceRegistration onRegister={handleRegisterDevice} />
-          </div>
-        ) : (
-          <Dashboard
-            devices={mockDevices}
-            geofences={mockGeofences}
-            locationHistory={mockHistory}
-            alerts={mockAlerts}
-            onLogout={handleLogout}
-            onAddDevice={() => console.log("Add device")}
-            isDarkMode={isDarkMode}
-            onToggleDarkMode={() => setIsDarkMode(!isDarkMode)}
-          />
-        )}
+        <Router />
       </TooltipProvider>
     </QueryClientProvider>
   );
