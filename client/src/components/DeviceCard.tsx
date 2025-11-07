@@ -108,11 +108,19 @@ export function DeviceCard({
                 {new Date(device.lastSeen).toLocaleTimeString()}
               </span>
             </div>
-            {device.location.address && (
-              <div className="flex items-start gap-1.5 text-xs text-muted-foreground">
+            {device.location && (
+              <div className="flex items-start gap-2 text-xs text-muted-foreground">
                 <MapPin className="w-3 h-3 mt-0.5 flex-shrink-0" />
                 <span className="line-clamp-2" data-testid={`text-location-${device.id}`}>
-                  {device.location.address}
+                  {device.location.address || "Location address unavailable"}
+                </span>
+              </div>
+            )}
+            {!device.location && (
+              <div className="flex items-start gap-2 text-xs text-muted-foreground">
+                <MapPin className="w-3 h-3 mt-0.5 flex-shrink-0" />
+                <span className="line-clamp-2" data-testid={`text-location-${device.id}`}>
+                  No location data available
                 </span>
               </div>
             )}

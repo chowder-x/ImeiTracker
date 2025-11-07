@@ -12,12 +12,13 @@ interface DeviceMapProps {
 export function DeviceMap({ devices, selectedDeviceId, onDeviceSelect }: DeviceMapProps) {
   const selectedDevice = devices.find((d) => d.id === selectedDeviceId);
 
-  const getPosition = (device: Device) => {
+  const getPosition = (device: Device): [number, number] | null => {
+    if (!device.location) return null;
     const lat = device.location.lat;
     const lng = device.location.lng;
     const x = ((lng + 180) / 360) * 100;
     const y = ((90 - lat) / 180) * 100;
-    return { x, y };
+    return [x, y];
   };
 
   return (
@@ -48,8 +49,9 @@ export function DeviceMap({ devices, selectedDeviceId, onDeviceSelect }: DeviceM
           <rect width="100%" height="100%" fill="url(#grid)" />
         </svg>
 
-        {devices.map((device) => {
-          const pos = getPosition(device);
+        {devices.filter(d => d.location).map((device) => {
+          const position = getPosition(device);
+          if (!position) return null;
           const isSelected = device.id === selectedDeviceId;
 
           return (
@@ -57,8 +59,8 @@ export function DeviceMap({ devices, selectedDeviceId, onDeviceSelect }: DeviceM
               key={device.id}
               className="absolute transition-all duration-300 cursor-pointer"
               style={{
-                left: `${pos.x}%`,
-                top: `${pos.y}%`,
+                left: `${position[0]}%`,
+                top: `${position[1]}%`,
                 transform: "translate(-50%, -100%)",
               }}
               onClick={() => onDeviceSelect?.(device.id)}
@@ -121,7 +123,7 @@ export function DeviceMap({ devices, selectedDeviceId, onDeviceSelect }: DeviceM
         </Button>
       </div>
 
-      {selectedDevice && (
+      {selectedDevice && selectedDevice.location && (
         <Card className="absolute bottom-4 left-4 right-4 md:left-4 md:right-auto md:w-80 p-4 shadow-lg z-10 backdrop-blur-sm bg-card/95" data-testid="info-selected-device">
           <div className="flex items-start gap-3">
             <MapPin className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
