@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DeviceCard, type Device } from "./DeviceCard";
 import { DeviceMap } from "./DeviceMap";
+import { DeviceRegistration } from "./DeviceRegistration";
 import { GeofenceManager, type Geofence } from "./GeofenceManager";
 import { LocationHistory, type LocationHistoryEntry } from "./LocationHistory";
 import { AlertsPanel, type Alert } from "./AlertsPanel";
@@ -25,6 +26,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useDevices } from "@/hooks/useDevices";
+import { useAlerts } from "@/hooks/useAlerts";
+import { useLocationHistory } from "@/hooks/useLocationHistory";
+import { useGeofences } from "@/hooks/useGeofences";
 
 interface DashboardProps {
   devices: Device[];
@@ -34,7 +40,6 @@ interface DashboardProps {
   selectedDeviceId?: string;
   onDeviceSelect?: (deviceId: string) => void;
   onLogout?: () => void;
-  onAddDevice?: () => void;
   isDarkMode?: boolean;
   onToggleDarkMode?: () => void;
 }
@@ -47,18 +52,26 @@ export function Dashboard({
   selectedDeviceId,
   onDeviceSelect,
   onLogout,
-  onAddDevice,
   isDarkMode,
   onToggleDarkMode,
 }: DashboardProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isRegistrationOpen, setIsRegistrationOpen] = useState(false);
 
+  const { createDevice } = useDevices();
+  const { locations } = useLocationHistory(selectedDeviceId);
+  
   const filteredDevices = devices.filter((device) =>
     device.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   const unreadAlerts = alerts.filter((a) => !a.read).length;
+
+  const handleRegisterDevice = async (data: { name: string; type: string; imei: string }) => {
+    await createDevice.mutateAsync(data);
+    setIsRegistrationOpen(false);
+  };
 
   return (
     <div className="min-h-screen flex flex-col" data-testid="dashboard">
@@ -139,19 +152,21 @@ export function Dashboard({
                 data-testid="input-search-devices"
               />
             </div>
-            <Button size="icon" onClick={onAddDevice} data-testid="button-add-device">
-              <Plus className="w-5 h-5" />
+            <Button
+              size="icon"
+              className="flex-shrink-0"
+              onClick={() => setIsRegistrationOpen(true)}
+              data-testid="button-add-device"
+            >
+              <Plus className="w-4 h-4" />
             </Button>
           </div>
 
-          <div className="space-y-2">
-            <h2 className="text-sm font-semibold text-muted-foreground px-2">
-              My Devices ({filteredDevices.length})
-            </h2>
+          <div className="flex-1 overflow-y-auto space-y-3 pr-2">
             {filteredDevices.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground text-sm">
-                {searchQuery ? "No devices match your search" : "No devices registered"}
-              </div>
+              <p className="text-center text-muted-foreground text-sm py-8">
+                No devices found
+              </p>
             ) : (
               filteredDevices.map((device) => (
                 <DeviceCard
@@ -226,8 +241,19 @@ export function Dashboard({
               />
             </TabsContent>
           </Tabs>
-        </main>
       </div>
+
+      <Dialog open={isRegistrationOpen} onOpenChange={setIsRegistrationOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Register New Device</DialogTitle>
+          </DialogHeader>
+          <DeviceRegistration 
+            onRegister={handleRegisterDevice}
+            isLoading={createDevice.isPending}
+          />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

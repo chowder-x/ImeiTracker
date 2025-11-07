@@ -1,4 +1,3 @@
-import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,12 +33,11 @@ export function DeviceRegistration({ onRegister, isLoading }: DeviceRegistration
   const isValid = deviceName.trim().length > 0 && imei.trim().length === 15;
 
   return (
-    <Card className="p-6 max-w-md mx-auto" data-testid="card-device-registration">
+    <div data-testid="card-device-registration">
       <div className="text-center mb-6">
         <div className="inline-flex p-3 rounded-full bg-primary/10 mb-4">
           <Smartphone className="w-8 h-8 text-primary" />
         </div>
-        <h2 className="text-2xl font-bold mb-2">Register Your Device</h2>
         <p className="text-sm text-muted-foreground">
           Add a device to start tracking its location
         </p>
@@ -129,6 +127,6 @@ export function DeviceRegistration({ onRegister, isLoading }: DeviceRegistration
           )}
         </Button>
       </form>
-    </Card>
+    </div>
   );
 }
