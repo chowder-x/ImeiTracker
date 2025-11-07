@@ -9,7 +9,6 @@ import { LocationHistory, type LocationHistoryEntry } from "./LocationHistory";
 import { AlertsPanel, type Alert } from "./AlertsPanel";
 import {
   Search,
-  Plus,
   Bell,
   User,
   LogOut,
@@ -17,6 +16,7 @@ import {
   Sun,
   Menu,
   X,
+  Plus,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -31,6 +31,7 @@ import { useDevices } from "@/hooks/useDevices";
 import { useAlerts } from "@/hooks/useAlerts";
 import { useLocationHistory } from "@/hooks/useLocationHistory";
 import { useGeofences } from "@/hooks/useGeofences";
+import { useToast } from "@/hooks/use-toast";
 
 interface DashboardProps {
   devices: Device[];
@@ -58,10 +59,20 @@ export function Dashboard({
   const [searchQuery, setSearchQuery] = useState("");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isRegistrationOpen, setIsRegistrationOpen] = useState(false);
+  const [isGeofenceDialogOpen, setIsGeofenceDialogOpen] = useState(false);
+  const [geofenceName, setGeofenceName] = useState("");
+  const [geofenceRadius, setGeofenceRadius] = useState(500);
+  const [geofenceDeviceId, setGeofenceDeviceId] = useState("");
+  const [alertOnEnter, setAlertOnEnter] = useState(true);
+  const [alertOnExit, setAlertOnExit] = useState(true);
 
-  const { createDevice } = useDevices();
+  const { devices, isLoading: devicesLoading, deleteDevice } = useDevices();
+  const { geofences, deleteGeofence, createGeofence } = useGeofences();
+  const { alerts, markAlertAsRead, deleteAlert } = useAlerts();
   const { locations } = useLocationHistory(selectedDeviceId);
-  
+  const { toast } = useToast();
+
+
   const filteredDevices = devices.filter((device) =>
     device.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
@@ -72,6 +83,55 @@ export function Dashboard({
     await createDevice.mutateAsync(data);
     setIsRegistrationOpen(false);
   };
+
+  const handleDeleteDevice = (id: string) => {
+    deleteDevice.mutate(id);
+  };
+
+  const handleDeleteGeofence = (id: string) => {
+    deleteGeofence.mutate(id);
+  };
+
+  const handleOpenGeofenceDialog = () => {
+    setIsGeofenceDialogOpen(true);
+    // Pre-select the first device if available
+    if (devices.length > 0 && !geofenceDeviceId) {
+      setGeofenceDeviceId(devices[0].id);
+    }
+  };
+
+  const handleCreateGeofence = () => {
+    if (!geofenceName || !geofenceDeviceId) return;
+
+    const device = devices.find(d => d.id === geofenceDeviceId);
+    if (!device?.location) {
+      toast({
+        title: "Error",
+        description: "Selected device has no location data",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    createGeofence.mutate({
+      deviceId: geofenceDeviceId,
+      name: geofenceName,
+      centerLat: device.location.lat,
+      centerLng: device.location.lng,
+      radius: geofenceRadius,
+      alertOnEnter,
+      alertOnExit,
+    }, {
+      onSuccess: () => {
+        setIsGeofenceDialogOpen(false);
+        setGeofenceName("");
+        setGeofenceRadius(500);
+        setAlertOnEnter(true);
+        setAlertOnExit(true);
+      },
+    });
+  };
+
 
   return (
     <div className="min-h-screen flex flex-col" data-testid="dashboard">
@@ -219,9 +279,8 @@ export function Dashboard({
             <TabsContent value="geofences" className="flex-1 m-4 mt-4">
               <GeofenceManager
                 geofences={geofences}
-                onCreateGeofence={() => console.log("Create geofence")}
-                onEditGeofence={(id) => console.log("Edit geofence:", id)}
-                onDeleteGeofence={(id) => console.log("Delete geofence:", id)}
+                onCreateGeofence={handleOpenGeofenceDialog}
+                onDeleteGeofence={handleDeleteGeofence}
               />
             </TabsContent>
 
@@ -249,10 +308,81 @@ export function Dashboard({
           <DialogHeader>
             <DialogTitle>Register New Device</DialogTitle>
           </DialogHeader>
-          <DeviceRegistration 
+          <DeviceRegistration
             onRegister={handleRegisterDevice}
             isLoading={createDevice.isPending}
           />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isGeofenceDialogOpen} onOpenChange={setIsGeofenceDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Create Geofence</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <label className="text-sm font-medium">Geofence Name</label>
+              <Input
+                value={geofenceName}
+                onChange={(e) => setGeofenceName(e.target.value)}
+                placeholder="e.g., Home, Office"
+                className="mt-1"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium">Device</label>
+              <select
+                value={geofenceDeviceId}
+                onChange={(e) => setGeofenceDeviceId(e.target.value)}
+                className="w-full mt-1 px-3 py-2 border rounded-md bg-background"
+              >
+                {devices.map((device) => (
+                  <option key={device.id} value={device.id}>
+                    {device.name} ({device.location ? 'Has location' : 'No location'})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="text-sm font-medium">Radius (meters)</label>
+              <Input
+                type="number"
+                value={geofenceRadius}
+                onChange={(e) => setGeofenceRadius(Number(e.target.value))}
+                min={50}
+                max={10000}
+                className="mt-1"
+              />
+            </div>
+            <div className="flex items-center gap-4">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={alertOnEnter}
+                  onChange={(e) => setAlertOnEnter(e.target.checked)}
+                  className="rounded"
+                />
+                <span className="text-sm">Alert on enter</span>
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={alertOnExit}
+                  onChange={(e) => setAlertOnExit(e.target.checked)}
+                  className="rounded"
+                />
+                <span className="text-sm">Alert on exit</span>
+              </label>
+            </div>
+            <Button
+              onClick={handleCreateGeofence}
+              disabled={!geofenceName || !geofenceDeviceId || createGeofence.isPending}
+              className="w-full"
+            >
+              {createGeofence.isPending ? "Creating..." : "Create Geofence"}
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
     </div>
