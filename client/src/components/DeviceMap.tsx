@@ -13,7 +13,9 @@ export function DeviceMap({ devices, selectedDeviceId, onDeviceSelect }: DeviceM
   const selectedDevice = devices.find((d) => d.id === selectedDeviceId);
 
   const getPosition = (device: Device): [number, number] | null => {
-    if (!device.location) return null;
+    if (!device.location || device.location.lat == null || device.location.lng == null) {
+      return null;
+    }
     const lat = device.location.lat;
     const lng = device.location.lng;
     const x = ((lng + 180) / 360) * 100;
