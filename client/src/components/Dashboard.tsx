@@ -241,6 +241,7 @@ export function Dashboard({
               />
             </TabsContent>
           </Tabs>
+        </main>
       </div>
 
       <Dialog open={isRegistrationOpen} onOpenChange={setIsRegistrationOpen}>
