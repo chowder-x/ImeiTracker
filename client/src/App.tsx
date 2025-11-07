@@ -132,10 +132,10 @@ function HomePage() {
 }
 
 function Router() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, user } = useAuth();
   const { devices, isLoading: devicesLoading, createDevice } = useDevices();
 
-  if (isLoading || devicesLoading) {
+  if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
@@ -146,8 +146,19 @@ function Router() {
     );
   }
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated || !user) {
     return <Landing />;
+  }
+
+  if (devicesLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+          <p className="text-muted-foreground">Loading devices...</p>
+        </div>
+      </div>
+    );
   }
 
   if (devices.length === 0) {

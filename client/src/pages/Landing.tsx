@@ -12,7 +12,7 @@ export default function Landing() {
             <h1 className="text-xl font-bold">Find My Device</h1>
           </div>
           <Button asChild data-testid="button-login">
-            <a href="/api/login">Login</a>
+            <a href="/api/login" rel="noopener noreferrer">Login</a>
           </Button>
         </div>
       </header>
@@ -30,7 +30,7 @@ export default function Landing() {
             Secure, reliable, and always accessible.
           </p>
           <Button size="lg" asChild data-testid="button-get-started">
-            <a href="/api/login">Get Started Free</a>
+            <a href="/api/login" rel="noopener noreferrer">Get Started Free</a>
           </Button>
         </div>
 
@@ -82,7 +82,7 @@ export default function Landing() {
             Login with your Replit account and start tracking your devices in seconds
           </p>
           <Button size="lg" asChild data-testid="button-login-bottom">
-            <a href="/api/login">Login Now</a>
+            <a href="/api/login" rel="noopener noreferrer">Login Now</a>
           </Button>
         </div>
       </main>
